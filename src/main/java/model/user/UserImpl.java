@@ -72,4 +72,9 @@ public class UserImpl implements User {
         final UserImpl other = (UserImpl) obj;
         return Objects.equals(name, other.name);
     }
+
+    @Override
+    public boolean isAi() {
+        return false;
+    }
 }

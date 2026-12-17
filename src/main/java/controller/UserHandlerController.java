@@ -5,6 +5,7 @@ import java.util.LinkedList;
 import java.util.List;
 
 import application.Start;
+import controller.user.AiUserControllerImpl;
 import controller.user.UserController;
 import controller.user.UserControllerImpl;
 import javafx.event.ActionEvent;
@@ -30,7 +31,7 @@ import javafx.stage.Stage;
 public class UserHandlerController {
 
     private static final String MALE_PATH = "user" + Start.SEPARATOR + "images" + Start.SEPARATOR + "MaleLama.png";
-    private static final String FEMALE_PATH = "user" + Start.SEPARATOR + "images" + Start.SEPARATOR + "FemaleLama.png";
+    private static final String FEMALE_PATH = "user" + Start.SEPARATOR + "images" + Start.SEPARATOR + "ai.png";
 
     @FXML private TextField userName1 = new TextField();
     @FXML private TextField userName2 = new TextField();
@@ -42,6 +43,8 @@ public class UserHandlerController {
     private Image imgUser1 = new Image(MALE_PATH);
     private Image imgUser2 = new Image(MALE_PATH);
     private List<Button> buttonList = new LinkedList<>();
+    private boolean user1isAI = false;
+    private boolean user2isAI = false;
 
     @FXML
     void initialize() {
@@ -89,8 +92,13 @@ public class UserHandlerController {
             return;
         }
         try {
-            final UserController player1 = new UserControllerImpl(namePlayer1, imgUser1);
-            final UserController player2 = new UserControllerImpl(namePlayer2, imgUser2);
+            final UserController player1 = user1isAI ?
+                    new AiUserControllerImpl(namePlayer1, imgUser1) :
+                    new UserControllerImpl(namePlayer1, imgUser1);
+            final UserController player2 = user2isAI ?
+                    new AiUserControllerImpl(namePlayer2, imgUser2) :
+                    new UserControllerImpl(namePlayer2, imgUser2);
+
             final FXMLLoader loader = new FXMLLoader(getClass().getResource("/layouts/Board.fxml"));
             final Parent root = (Parent) loader.load();
 
@@ -110,24 +118,28 @@ public class UserHandlerController {
     @FXML
     void setImageMaleUser1(final ActionEvent event) {
         imgUser1 = new Image(MALE_PATH);
+        user1isAI = false;
         update(chooseFemaleUser1, chooseMaleUser1);
     }
 
     @FXML
     void setImageFemaleUser1(final ActionEvent event) {
         imgUser1 = new Image(FEMALE_PATH);
+        user1isAI = true;
         update(chooseMaleUser1, chooseFemaleUser1);
     }
 
     @FXML
     void setImageMaleUser2(final ActionEvent event) {
         imgUser2 = new Image(MALE_PATH);
+        user2isAI = false;
         update(chooseFemaleUser2, chooseMaleUser2);
     }
 
     @FXML
     void setImageFemaleUser2(final ActionEvent event) {
         imgUser2 = new Image(FEMALE_PATH);
+        user2isAI = true;
         update(chooseMaleUser2, chooseFemaleUser2);
     }
 

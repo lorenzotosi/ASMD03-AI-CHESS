@@ -9,6 +9,12 @@ import java.util.Optional;
 import controller.user.UserController;
 import controller.utils.ColorSettings;
 import controller.utils.PieceImagePath;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.openai.OpenAiChatModel;
+import javafx.event.Event;
+import model.ai.LLMEngine;
+import model.ai.Prompt;
+import model.board.ChessboardFactoryImpl;
 import model.timer.ChessTimer;
 import model.timer.ChessTimerImpl;
 import model.game.Game;
@@ -100,6 +106,13 @@ public class BoardController {
     @FXML
     private Label blackTimer = new Label();
 
+    private final ChatModel model = OpenAiChatModel.builder()
+            .apiKey(System.getenv("MIOPC_API_KEY"))
+            .baseUrl("http://192.168.0.192:47832/v1/")
+            .modelName("qwen4-35b-a3b-gsq-rco-q4_k_s")
+            .build();
+    private final LLMEngine llm = new LLMEngine(model);
+
     /**
      * The initializer method for the class.
      */
@@ -166,6 +179,9 @@ public class BoardController {
                 new Pair<User, Side>(blackUser.getUser(), Side.BLACK));
         this.createGuiPieces();
         createTimer();
+        //TODO se entrambi sono ai qui fai partire, senno se il nero qui non ci va, se è bianco in teoria ci va.
+        if (whiteUser.getUser().isAi())
+            checkAiTurn(0);
     }
 
     private void createTimer() {
@@ -290,6 +306,10 @@ public class BoardController {
             }
         } else {
             updateGui();
+        }
+        //TODO qui mettere eventualmente il controllo se utente è ai, solo se uno dei due lo è
+        if (!match.isGameFinished()) {
+            checkAiTurn(0);
         }
     }
 
@@ -436,5 +456,78 @@ public class BoardController {
     private void setClick(final Name namePiece, final Stage currentStage, final Piece oldPiece) {
         updatePromotion(oldPiece, match.promotion(namePiece));
         currentStage.close();
+    }
+
+    private volatile boolean isAiThinking = false;
+    private Optional<String> error = Optional.empty();
+
+    private void checkAiTurn(int attempt) {
+        if (isAiThinking || match.isGameFinished() ||
+                match.getUserSideTurn().equals(Side.WHITE) && !whiteUser.getUser().isAi() ||
+                match.getUserSideTurn().equals(Side.BLACK) && !blackUser.getUser().isAi()) {
+            return;
+        }
+
+        if (attempt >= 3) {
+            System.err.println("L'IA ha fallito troppi tentativi. Intervento dell'utente richiesto.");
+            isAiThinking = false;
+            return;
+        }
+
+        String currentFen = new model.parsers.FenBuilder()
+                .activeColor(match.getUserSideTurn())
+                .build(new ChessboardFactoryImpl().createTestCB(match.getPiecesList()));
+
+        Side currentSide = match.getUserSideTurn();
+
+        isAiThinking = true;
+
+        new Thread(() -> {
+            try {
+                var aiResponse = llm.askLLM(new Prompt(currentFen, currentSide, error));
+                Position from = Position.createNewPosition(aiResponse.from());
+                Position to = Position.createNewPosition(aiResponse.to());
+
+                javafx.application.Platform.runLater(() -> {
+                    try {
+                        match.nextMove(from, to);
+                        System.out.println("IA move: " + from + " -> " + to);
+                        error = Optional.empty();
+                        finalizeAiMove(to);
+                        isAiThinking = false;
+
+                        checkAiTurn(0);
+
+                    } catch (IllegalArgumentException e) {
+                        error = Optional.of("QUESTA MOSSA NON È VALIDA: (" + from + " -> " + to + ")." +
+                                " RISPONDI CON UNA MOSSA VALIDA, DIVERSA DA QUESTA.");
+                        System.out.println(error.get());
+
+                        isAiThinking = false;
+                        checkAiTurn(attempt + 1);
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                        isAiThinking = false;
+                    }
+                });
+            } catch (Exception e) {
+                System.err.println("Errore comunicazione LLM: " + e.getMessage());
+                isAiThinking = false;
+                checkAiTurn(attempt + 1);
+            }
+        }).start();
+    }
+
+    private void finalizeAiMove(Position to) {
+        if (checkPieceOnPosition(to)) {
+            removePiece(to);
+        }
+        isInCheck();
+        if (match.isGameFinished()) {
+            chessTimer.closeTimer();
+            quitGame();
+        }
+        updatePlayers();
+        updateGui();
     }
 }

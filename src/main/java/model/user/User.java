@@ -25,4 +25,6 @@ public interface User {
      * @return if the user won the game
      */
     boolean isGameWinner();
+
+    boolean isAi();
 }
