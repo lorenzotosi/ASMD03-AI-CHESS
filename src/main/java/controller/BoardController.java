@@ -431,14 +431,13 @@ public class BoardController {
     }
 
     private void removePiece(final Position finalPos) {
-        final GuiPiece deadGuiPiece = mapPieceToGuiPiece.entrySet().stream()
-                .filter(p -> p.getKey().getPosition().equals(finalPos))
-                .filter(p -> p.getKey().getSide().equals(match.getUserSideTurn()))
+        mapPieceToGuiPiece.entrySet().stream()
+                .filter(p -> p.getKey().getPosition().equals(finalPos)
+                        && p.getKey().getSide().equals(match.getUserSideTurn()))
                 .findFirst()
-                .get()
-                .getValue();
-        final Piece deadPiece = mapGuiPieceToPiece.get(deadGuiPiece);
-        mapPieceRemove(deadPiece, deadGuiPiece);
+                .ifPresent(entry -> {
+                    mapPieceRemove(entry.getKey(), entry.getValue());
+                });
     }
 
     private void updatePromotion(final Piece oldPiece, final Piece newPiece) {
