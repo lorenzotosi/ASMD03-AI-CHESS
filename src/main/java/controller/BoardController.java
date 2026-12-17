@@ -351,7 +351,7 @@ public class BoardController {
         window.setAlignment(Pos.CENTER);
         final Scene promotionScene = new Scene(window);
         promotionStage.initModality(Modality.APPLICATION_MODAL);
-        promotionStage.setOnCloseRequest(x -> x.consume());
+        promotionStage.setOnCloseRequest(Event::consume);
         promotionStage.setScene(promotionScene);
         promotionStage.show();
     }
